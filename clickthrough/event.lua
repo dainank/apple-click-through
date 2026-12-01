@@ -10,6 +10,13 @@ local debugTimer
 local watchdogTimer
 local lastClickTime = 0
 
+-- Never set AXFocused on these roles: focusing a text field can start
+-- inline editing (e.g. rename mode in file lists).
+local NO_FOCUS_ROLES = {
+    AXTextField = true,
+    AXTextArea = true,
+}
+
 local function shouldDisableClickThrough()
     local frontmost = hs.window.frontmostWindow()
     if not frontmost then
@@ -119,6 +126,8 @@ local function onClick(event)
             return false
         end
 
+        local raised = false
+
         local axWin = ax_utils.findAxWindowAncestor(elem)
         if axWin then
             local subrole = utils.getAxAttribute(axWin, "AXSubrole")
@@ -132,9 +141,20 @@ local function onClick(event)
                 local frontmost = hs.window.frontmostWindow()
                 if parentWin:id() ~= (frontmost and frontmost:id()) then
                     parentWin:focus()
+                    raised = true
                     log("Raised parent window: " .. (parentWin:title() or "Untitled"))
                 end
             end
+        end
+
+        if not raised then
+            -- Window was already frontmost: the regular click is enough.
+            return false
+        end
+
+        if NO_FOCUS_ROLES[role] then
+            log("Skip AX focus for text element: " .. title .. " (" .. role .. ")")
+            return false
         end
 
         local isFocused = utils.getAxAttribute(elem, "AXFocused")
