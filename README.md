@@ -39,7 +39,7 @@ Pull the latest changes from this repository and run `./install.sh --force` to r
 ## To Note
 
 - If you encounter any issues or have improvements in mind, please let me know via the [issues tab](https://github.com/dainank/apple-click-through/issues)! Include a relevant log snippet (see step 6 above for info).
-- For any applications that misbehave with this script, you can exclude them by tweaking the config.
+- For any applications that misbehave with this script, you can exclude them by adding their app name or bundle ID to `EXCLUDED_APPS` at the top of `clickthrough/event.lua` (find the bundle ID with `osascript -e 'id of app "AppName"'`), then reload the Hammerspoon config.
 
   [1]: https://github.com/dainank/apple-click-through/blob/main/init.lua
   [2]: https://brew.sh/
