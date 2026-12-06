@@ -10,6 +10,28 @@ local debugTimer
 local watchdogTimer
 local lastClickTime = 0
 
+-- Topmost visible window (including popup/dropdown menus) at the given
+-- position, as CGWindowID, or nil if it cannot be determined.
+local function topWindowIdAt(pos)
+    local ok, list = pcall(function() return hs.window.list() end)
+    if not ok or type(list) ~= "table" then
+        return nil
+    end
+    for _, w in ipairs(list) do
+        local layer = w.kCGWindowLayer or 0
+        local alpha = w.kCGWindowAlpha or 1
+        local b = w.kCGWindowBounds
+        -- normal windows up to popup menus (101), ignoring the Dock (20)
+        if b and alpha > 0 and layer >= 0 and layer <= 101 and layer ~= 20 then
+            if pos.x >= b.X and pos.x <= b.X + b.Width
+            and pos.y >= b.Y and pos.y <= b.Y + b.Height then
+                return w.kCGWindowNumber
+            end
+        end
+    end
+    return nil
+end
+
 -- Apps in which click-through is disabled entirely.
 -- Match by app name or bundle ID, e.g.:
 --   ["Some App"] = true,
@@ -34,6 +56,16 @@ local function appForElement(elem)
         return hs.application.applicationForPID(pid)
     end
     return nil
+end
+
+-- true if another window (e.g. an open dropdown menu) lies above `win` at `pos`
+local function isCovered(win, pos)
+    local topId = topWindowIdAt(pos)
+    if topId == nil then
+        return false
+    end
+    local ok, winId = pcall(function() return win:id() end)
+    return ok and winId ~= nil and topId ~= winId
 end
 
 local function shouldDisableClickThrough()
@@ -130,6 +162,9 @@ local function onClick(event)
         elseif SKIP_FOR_WINDOW_TITLES[winTitle] then
             log("Skip: special window: " .. winTitle)
             return false
+        elseif isCovered(win, mousePos) then
+            log("Skip: window is covered at click position (popup/menu?)")
+            return false
         else
             win:focus()
             log("Focused window: " .. (win:title() or "Untitled"))
@@ -168,6 +203,10 @@ local function onClick(event)
             if parentWin then
                 local frontmost = hs.window.frontmostWindow()
                 if parentWin:id() ~= (frontmost and frontmost:id()) then
+                    if isCovered(parentWin, mousePos) then
+                        log("Skip: window is covered at click position (popup/menu?)")
+                        return false
+                    end
                     parentWin:focus()
                     log("Raised parent window: " .. (parentWin:title() or "Untitled"))
                 end

@@ -27,15 +27,18 @@ end
 local frame = { x = 0, y = 0, w = 800, h = 600 }
 local front, back = window(1, frame), window(2, { x = 900, y = 0, w = 800, h = 600 })
 local underMouse, tapCallback
+local cursorPosition = { x = 100, y = 100 }
+local cgWindows = {}
 
 _G.hs = {
     window = {
         frontmostWindow = function() return front end,
         orderedWindows = function() return { front, back } end,
+        list = function() return cgWindows end,
     },
     mouse = {
         currentCursorType = function() return "arrowCursor" end,
-        absolutePosition = function() return { x = 100, y = 100 } end,
+        absolutePosition = function() return cursorPosition end,
     },
     timer = {
         secondsSinceEpoch = (function() local t = 0; return function() t = t + 1; return t end end)(),
@@ -76,8 +79,23 @@ check("front click writes no AX attribute", #underMouse.writes == 0)
 
 -- Click inside a background window: raise that window, still no AXFocused write.
 underMouse = scrollArea(back, back:frame())
+cursorPosition = { x = 950, y = 100 }
+cgWindows = {
+    { kCGWindowLayer = 0, kCGWindowAlpha = 1,
+        kCGWindowBounds = { X = 900, Y = 0, Width = 800, Height = 600 }, kCGWindowNumber = 2 },
+}
 tapCallback({})
 check("background click focuses the window", back.focused == 1)
 check("background click writes no AX attribute", #underMouse.writes == 0)
+
+-- A popup window above the target at the click position must keep the background window unfocused.
+cgWindows = {
+    { kCGWindowLayer = 101, kCGWindowAlpha = 1,
+        kCGWindowBounds = { X = 900, Y = 0, Width = 800, Height = 600 }, kCGWindowNumber = 3 },
+    { kCGWindowLayer = 0, kCGWindowAlpha = 1,
+        kCGWindowBounds = { X = 900, Y = 0, Width = 800, Height = 600 }, kCGWindowNumber = 2 },
+}
+tapCallback({})
+check("covered background click does not focus the window", back.focused == 1)
 
 os.exit(failures == 0 and 0 or 1)
