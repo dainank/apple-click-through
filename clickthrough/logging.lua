@@ -4,10 +4,19 @@ local pcall = pcall
 local print = print
 local string = string
 
+local hs = rawget(_G, "hs")
+local LOGGING_ENABLED_SETTING = "apple-click-through.logging.enabled"
 local logDirPath = os.getenv("HOME") .. "/Library/Logs/apple-click-through"
 local logfilePath = logDirPath .. "/main.log"
 local MAX_LOG_SIZE = 5 * 1024 * 1024
 local logfile = nil
+
+local function isLoggingEnabled()
+    if hs and hs.settings and type(hs.settings.get) == "function" then
+        return hs.settings.get(LOGGING_ENABLED_SETTING) ~= false
+    end
+    return true
+end
 
 local function rotateLogIfNeeded()
     local f = io.open(logfilePath, "r")
@@ -40,9 +49,13 @@ local function openLogFile()
 end
 
 local function log(message, level)
+    if not isLoggingEnabled() then
+        return
+    end
+
     level = level or "INFO"
     local timestamp = os.date("%Y-%m-%d %H:%M:%S")
-    local line = string.format("%s [%s] %s\n", timestamp, level, message)
+    local line = string.format("%s [%s] %s" .. string.char(10), timestamp, level, message)
 
     if not logfile then
         pcall(openLogFile)
@@ -77,8 +90,6 @@ local function close()
         logfile = nil
     end
 end
-
-openLogFile()
 
 return {
     log = log,
