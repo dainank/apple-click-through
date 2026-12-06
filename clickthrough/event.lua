@@ -32,6 +32,32 @@ local function topWindowIdAt(pos)
     return nil
 end
 
+-- Apps in which click-through is disabled entirely.
+-- Match by app name or bundle ID, e.g.:
+--   ["Some App"] = true,
+--   ["com.example.SomeApp"] = true,
+local EXCLUDED_APPS = {
+}
+
+local function isExcludedApp(app)
+    if not app then
+        return false
+    end
+    local okName, name = pcall(function() return app:name() end)
+    local okId, bundleID = pcall(function() return app:bundleID() end)
+    return (okName and name and EXCLUDED_APPS[name])
+        or (okId and bundleID and EXCLUDED_APPS[bundleID])
+        or false
+end
+
+local function appForElement(elem)
+    local ok, pid = pcall(function() return elem:pid() end)
+    if ok and pid then
+        return hs.application.applicationForPID(pid)
+    end
+    return nil
+end
+
 -- true if another window (e.g. an open dropdown menu) lies above `win` at `pos`
 local function isCovered(win, pos)
     local topId = topWindowIdAt(pos)
@@ -112,6 +138,11 @@ local function onClick(event)
 
     if targetResult.kind == "window" then
         local win = targetResult.win
+        local okApp, winApp = pcall(function() return win:application() end)
+        if okApp and isExcludedApp(winApp) then
+            log("Skip: excluded app (" .. (winApp:name() or "?") .. ")")
+            return false
+        end
         local ok, subrole = pcall(function()
             return win:subrole()
         end)
@@ -154,6 +185,12 @@ local function onClick(event)
             return false
         end
 
+        local elemApp = appForElement(elem)
+        if isExcludedApp(elemApp) then
+            log("Skip: excluded app (" .. (elemApp:name() or "?") .. ")")
+            return false
+        end
+
         local axWin = ax_utils.findAxWindowAncestor(elem)
         if axWin then
             local subrole = utils.getAxAttribute(axWin, "AXSubrole")
@@ -176,13 +213,9 @@ local function onClick(event)
             end
         end
 
-        local isFocused = utils.getAxAttribute(elem, "AXFocused")
-        if isFocused ~= true then
-            utils.setAxAttribute(elem, "AXFocused", true)
-            log("Focused AX element: " .. title .. " (" .. role .. ")")
-        else
-            log("Clicked already-focused AX element: " .. title .. " (" .. role .. ")")
-        end
+        -- No AXFocused write: the real click passes through and focuses the element itself.
+        -- Writing it on every click made browsers/Electron apps scroll the element into view
+        -- (window jumps to the top) and can switch on Full Keyboard Access (issue #8).
     end
 
     return false
