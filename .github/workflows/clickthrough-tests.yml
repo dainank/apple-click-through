@@ -27,5 +27,8 @@ jobs:
       - name: Run click-through regression tests
         run: lua5.4 tests/test_clickthrough.lua
 
+      - name: Run logging tests
+        run: lua5.4 tests/test_logging.lua
+
       - name: Check Lua syntax
-        run: luac5.4 -p clickthrough/event.lua tests/test_clickthrough.lua
+        run: luac5.4 -p clickthrough/event.lua clickthrough/logging.lua tests/test_clickthrough.lua tests/test_logging.lua
