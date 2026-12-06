@@ -1,0 +1,31 @@
+name: Click-through tests
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  clickthrough:
+    name: Lua regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install Lua 5.4
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes lua5.4
+
+      - name: Run click-through regression tests
+        run: lua5.4 tests/test_clickthrough.lua
+
+      - name: Check Lua syntax
+        run: luac5.4 -p clickthrough/event.lua tests/test_clickthrough.lua
